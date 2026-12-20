@@ -1,0 +1,105 @@
+modules:
+  jira:issuePanel:
+    - key: repeatfault-panel
+      resource: main
+      resolver:
+        function: resolver
+      viewportSize: large
+      title: Machine Memory
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:globalPage:
+    - key: repeatfault-plant
+      resource: main
+      resolver:
+        function: resolver
+      title: RepeatFault Plant Memory
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: fault-historian
+      name: Fault Historian
+      description: Maintenance memory for your plant. Ask about any machine's fault
+        history, last known fix, experts, and overdue permanent fixes. Every
+        answer cites tickets and runbooks.
+      prompt: >
+        You are Fault Historian, the maintenance memory of this plant. Always
+        call the RepeatFault actions before answering about a machine. Cite the
+        Jira issue keys returned by the actions for every claim. Never invent
+        repair steps beyond the cited checks returned by the actions. If an
+        action reports no pattern or unknown machine, say so plainly. Lead with
+        the relapse verdict and hold-time sequence when present.
+      conversationStarters:
+        - Why does PRESS-03 keep losing clamp pressure?
+        - Who knows PRESS-03 best?
+        - Which permanent fixes are overdue?
+      actions:
+        - get-machine-memory
+        - get-fault-pattern
+        - find-expert
+  rovo:mcp:
+    - key: repeatfault-mcp
+      name: RepeatFault
+      tools:
+        - get-machine-memory
+        - get-fault-pattern
+        - find-expert
+  action:
+    - key: get-machine-memory
+      name: Get machine memory
+      function: getMachineMemoryFn
+      actionVerb: GET
+      description: Cited machine memory from RepeatFault.
+      inputs:
+        machineCode:
+          title: Machine code
+          type: string
+          required: true
+          description: Machine code, for example PRESS-03
+    - key: get-fault-pattern
+      name: Get fault pattern
+      function: getFaultPatternFn
+      actionVerb: GET
+      description: Cited machine memory from RepeatFault.
+      inputs:
+        machineCode:
+          title: Machine code
+          type: string
+          required: true
+          description: Machine code, for example PRESS-03
+    - key: find-expert
+      name: Find expert
+      function: findExpertFn
+      actionVerb: GET
+      description: Cited machine memory from RepeatFault.
+      inputs:
+        machineCode:
+          title: Machine code
+          type: string
+          required: true
+          description: Machine code, for example PRESS-03
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getMachineMemoryFn
+      handler: index.getMachineMemory
+    - key: getFaultPatternFn
+      handler: index.getFaultPattern
+    - key: findExpertFn
+      handler: index.findExpert
+resources:
+  - key: main
+    path: static/app/build
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/ab370206-fdba-4ea3-bba0-420d5257228d
+  rovo:
+    tag: repeat
+    description: Factory maintenance memory.
+    keywords: ["maintenance", "downtime"]
