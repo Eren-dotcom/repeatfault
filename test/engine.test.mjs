@@ -79,3 +79,77 @@ test('open seed event never counts as its own prior', () => {
   assert.equal(r.repeatCost, 46800);
   assert.equal(r.lastFix.issueKey, 'RM-871');
 });
+
+test('empty history: first occurrence, no cost, no experts', () => {
+  const empty = { ...corpus, events: [live], preventiveActions: [] };
+  const r = analyze(live, empty, NOW);
+  assert.equal(r.occurrence, 1);
+  assert.equal(r.relapse, false);
+  assert.equal(r.repeatCost, 0);
+  assert.deepEqual(r.experts, []);
+  assert.match(r.verdict, /first occurrence/);
+});
+
+test('single prior is recurrence risk, not relapse', () => {
+  const one = { ...corpus, events: corpus.events.filter(e => ['e3', 'live'].includes(e.id)) };
+  const r = analyze(live, one, NOW);
+  assert.equal(r.occurrence, 2);
+  assert.equal(r.relapse, false);
+  assert.match(r.verdict, /One prior/);
+});
+
+test('priors older than 365 days do not count toward relapse', () => {
+  const old = { ...corpus, events: corpus.events.map(e =>
+    e.id === 'live' ? e : { ...e, occurredAt: new Date(NOW - 800 * 86400000).toISOString() }) };
+  const r = analyze(live, old, NOW);
+  assert.equal(r.occurrence, 1);
+  assert.equal(r.relapse, false);
+});
+
+test('duplicate corpus events are deduped by id', () => {
+  const dup = { ...corpus, events: [...corpus.events, ...corpus.events] };
+  const r = analyze(live, dup, NOW);
+  assert.equal(r.occurrence, 4);
+  assert.equal(r.repeatCost, 46800);
+});
+
+test('cost formula: downtime hours x configured rate, unconfigured rate is zero', () => {
+  const r = analyze(live, corpus, NOW);
+  assert.equal(r.rateConfigured, true);
+  assert.equal(r.repeatCost, (210 + 120 + 255) / 60 * 4800);
+  const noRate = { ...corpus, machines: corpus.machines.map(m =>
+    m.code === 'PRESS-03' ? { ...m, costPerHourUsd: 0 } : m) };
+  const r2 = analyze(live, noRate, NOW);
+  assert.equal(r2.rateConfigured, false);
+  assert.equal(r2.repeatCost, 0);
+});
+
+test('overdue permanent fix priority band and owner surface', () => {
+  const r = analyze(live, corpus, NOW);
+  assert.equal(r.overdue.length, 1);
+  assert.equal(r.overdue[0].band, 'P1');
+  assert.equal(r.overdue[0].ownerName, 'Elena Ruiz');
+  assert.equal(r.overdue[0].estimatedCostUsd, 6500);
+});
+
+test('departed expert never recommended even with highest evidence', () => {
+  const r = analyze(live, corpus, NOW);
+  const dana = r.experts.find(e => e.name === 'Dana Kovač');
+  assert.equal(dana.departed, true);
+  assert.equal(dana.recommended, false);
+  assert.ok(dana.events.length === 2);
+});
+
+test('different machine same words is analogous at most, never a prior', () => {
+  const other = { ...live, id: 'other-press', componentId: 'CNC-01', assetType: 'cnc' };
+  const r = analyze(other, corpus, NOW);
+  assert.equal(r.relapse, false);
+  assert.equal(r.priors.length, 0);
+});
+
+test('plant summary flags addressed machine clean streak', () => {
+  const s = plantSummary(corpus, NOW);
+  const conv = s.machines.find(m => m.code === 'CONV-07');
+  assert.equal(conv.state, 'Addressed · clean streak');
+  assert.equal(s.openRecurrences, 1);
+});
