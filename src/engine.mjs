@@ -81,6 +81,30 @@ export function similarity(current, candidate, index) {
 const DAY = 86400000;
 export const ageDays = (now, iso) => (now - Date.parse(iso)) / DAY;
 
+// Same fault, not just same machine: machine identity alone scores 0.60
+// (component+assetType+labels), above the 0.52 prior threshold, so priors
+// additionally require a failure-mode match or >=2 shared symptom words
+// (machine-code tokens excluded).
+export function symptomWords(e) {
+  const machineTokens = new Set(tokenize(e.componentId || ''));
+  return new Set(tokenize(`${e.summary || ''} ${e.description || ''}`)
+    .filter(t => !machineTokens.has(t) && !/^\d+$/.test(t)));
+}
+export function sameFault(a, b) {
+  if (a.failureMode && b.failureMode && a.failureMode === b.failureMode) return true;
+  const B = symptomWords(b);
+  return [...symptomWords(a)].filter(t => B.has(t)).length >= 2;
+}
+
+// Deferral clock: project the hold-time series. next ≈ last × (last/previous).
+export function deferralClock(holdDays) {
+  if (holdDays.length < 2) return null;
+  const [prev, last] = holdDays.slice(-2);
+  if (!prev || !last) return null;
+  return { nextIntervalDays: +(last * (last / prev)).toFixed(1),
+    derivation: `${last} × (${last} ÷ ${prev})` };
+}
+
 export function analyze(current, corpus, now = Date.now()) {
   const events = [...new Map(corpus.events.map(e => [e.id, e])).values()];
   const index = buildIndex([...events, current].filter((e, i, a) => a.findIndex(x => x.id === e.id) === i));
@@ -89,6 +113,7 @@ export function analyze(current, corpus, now = Date.now()) {
     .sort((a, b) => b.match.scoreRaw - a.match.scoreRaw || Date.parse(b.event.occurredAt) - Date.parse(a.event.occurredAt) || a.event.id.localeCompare(b.event.id));
   const similar = scored.filter(s => s.match.scoreDisplay >= BANDS.low).slice(0, 5);
   const priors = scored.filter(s => s.event.status === 'resolved' && s.match.evidence.structured.component && s.match.scoreRaw >= BANDS.medium
+    && sameFault(current, s.event)
     && Date.parse(s.event.occurredAt) < Date.parse(current.occurredAt) && ageDays(now, s.event.occurredAt) <= 365)
     .sort((a, b) => Date.parse(a.event.occurredAt) - Date.parse(b.event.occurredAt));
   const weightedCount = priors.reduce((sum, s) => sum + Math.exp(-ageDays(now, s.event.occurredAt) / 180), 0);
@@ -125,17 +150,28 @@ export function analyze(current, corpus, now = Date.now()) {
       return { ...p, overdueDays, priority: +priority.toFixed(3), band: priority >= 0.70 ? 'P1' : priority >= 0.50 ? 'P2' : 'P3' };
     }).sort((a, b) => b.priority - a.priority);
   const fault = corpus.faultModes.find(f => f.code === current.failureMode) || null;
+  const deferral = collapsing ? deferralClock(holdDays) : null;
+  const sameMachine = events.filter(e => e.id !== current.id && e.status === 'resolved'
+    && e.componentId === current.componentId && Date.parse(e.occurredAt) < Date.parse(current.occurredAt));
+  const strangers = sameMachine.filter(e => !sameFault(current, e)).length;
+  const agedSameFault = sameMachine.filter(e => sameFault(current, e) && ageDays(now, e.occurredAt) > 365).length;
+  const verdict = relapse
+    ? `This is a relapse, not a new fault. The last ${priors.length} fixes held ${holdDays.join(' → ')} days.`
+      + (deferral ? ` If the trend holds, the next recurrence lands in ~${Math.round(deferral.nextIntervalDays)} days (${deferral.derivation} ≈ ${deferral.nextIntervalDays} days).` : '')
+    : priors.length >= 2
+      ? `Occurrence ${priors.length + 1} of this fault on this machine. Fixes held ${holdDays.join(' → ')} days — a repeat series, but ${collapsing ? 'the evidence has aged past the relapse threshold' : 'the spacing is not collapsing yet'}, so it is not called a relapse.`
+    : priors.length === 1 ? 'One prior similar fault on this machine. Recurrence risk, not yet a relapse pattern.'
+    : strangers > 0 ? `Nothing earlier matches this symptom. ${strangers} earlier fault${strangers === 1 ? '' : 's'} on this machine share${strangers === 1 ? 's' : ''} the machine but not the symptom. Logged as a new fault on a known machine.`
+    : agedSameFault > 0 ? 'Earlier same-symptom faults exist but are over a year old, so they no longer count toward a relapse. Logged as a new occurrence.'
+    : 'No prior pattern for this machine and symptom. Logged as a first occurrence — future repeats will surface here.';
   return {
     machine, fault, current,
     occurrence: priors.length + 1, priors: priors.map(s => ({ event: s.event, match: s.match })),
     similar: similar.map(s => ({ event: s.event, match: s.match })),
-    relapse, repeatScore: +repeatScore.toFixed(3), holdDays, collapsing,
+    relapse, repeatScore: +repeatScore.toFixed(3), holdDays, collapsing, deferral,
     repeatCost, rateConfigured: !!rate, lastFix, experts, overdue,
     checks: fault?.checks || [], runbook: fault?.runbook || null,
-    verdict: relapse
-      ? `This is a relapse, not a new fault. The last ${priors.length} fixes held ${holdDays.join(' → ')} days.`
-      : priors.length === 1 ? 'One prior similar fault on this machine. Recurrence risk, not yet a relapse pattern.'
-      : 'No prior pattern for this machine and symptom. Logged as a first occurrence — future repeats will surface here.',
+    verdict,
   };
 }
 

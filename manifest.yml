@@ -47,7 +47,7 @@ modules:
       name: Get machine memory
       function: getMachineMemoryFn
       actionVerb: GET
-      description: Cited machine memory from RepeatFault.
+      description: Full cited memory for one machine: relapse verdict, occurrence count, hold-time sequence, repeat cost, fault history with issue keys, overdue permanent fixes, and expert ranking. Call first when asked about a machine's history or whether a fault is a relapse.
       inputs:
         machineCode:
           title: Machine code
@@ -58,7 +58,7 @@ modules:
       name: Get fault pattern
       function: getFaultPatternFn
       actionVerb: GET
-      description: Cited machine memory from RepeatFault.
+      description: Fault pattern detail for one machine: relapse flag, repeat score, hold-days, collapsing flag, last fix, cited runbook checks, and similar tickets with match scores and shared terms. Call when asked why a fault keeps recurring or what checks to run.
       inputs:
         machineCode:
           title: Machine code
@@ -69,7 +69,7 @@ modules:
       name: Find expert
       function: findExpertFn
       actionVerb: GET
-      description: Cited machine memory from RepeatFault.
+      description: Who knows this machine: experts ranked by cited repair evidence with issue keys, departed/on-shift flags, and recommendation. Call when asked who should fix a machine or who handled it before.
       inputs:
         machineCode:
           title: Machine code
@@ -101,5 +101,5 @@ app:
   id: ari:cloud:ecosystem::app/ab370206-fdba-4ea3-bba0-420d5257228d
   rovo:
     tag: repeat
-    description: Factory maintenance memory.
-    keywords: ["maintenance", "downtime"]
+    description: Relapse detection for factory maintenance in Jira — did the last fix actually work? Cited machine memory, hold-time collapse, overdue permanent fixes, expert ranking.
+    keywords: ["maintenance", "downtime", "relapse", "reliability", "machine memory", "repeat fault"]

@@ -12,8 +12,8 @@ function panelHTML(a, seeded) {
   const m = a.machine, rate = m?.costPerHourUsd || 0;
   const started = Date.parse(a.current.occurredAt);
   const banner = a.relapse
-    ? `<div class="banner red"><strong>${a.occurrence}th occurrence of ${esc(a.fault?.code)} “${esc(a.fault?.title)}”.</strong>
-       Fix hold-time collapsing: <span class="mono">${a.holdDays.join(' → ')} days</span>. This is a relapse, not a new fault.</div>`
+    ? `<div class="banner red"><strong>${a.occurrence}th occurrence${a.fault ? ` of ${esc(a.fault.code)} “${esc(a.fault.title)}”` : ' of this fault'}.</strong>
+       ${a.collapsing ? `Fix hold-time collapsing: <span class="mono">${a.holdDays.join(' → ')} days</span>.` : `Fixes held <span class="mono">${a.holdDays.join(' → ')} days</span>.`} This is a relapse, not a new fault.${a.deferral ? ` If the trend holds, the next recurrence lands in ~${Math.round(a.deferral.nextIntervalDays)} days (${esc(a.deferral.derivation)} ≈ ${a.deferral.nextIntervalDays} days).` : ''}</div>`
     : `<div class="banner grey">${esc(a.verdict)}</div>`;
   const timeline = [...a.priors.map(p => p.event), a.current].map((e, i, arr) => `
     <div class="tpoint ${i === arr.length - 1 ? 'live' : ''}"><span class="dot"></span>
@@ -41,7 +41,7 @@ function panelHTML(a, seeded) {
   <section class="grid">
     <div class="card"><h2>Pattern timeline</h2><div class="timeline">${timeline}</div>
       <div class="muted">Repeat cost so far <strong>${money(a.repeatCost)}</strong> (${a.priors.map(p => (p.event.downtimeMinutes / 60) + 'h').join(' + ')} × ${money(rate)}/hr) · repeat score <span class="mono">${a.repeatScore}</span></div></div>
-    <div class="card"><h2>Last fix that worked</h2>
+    <div class="card"><h2>Last fix applied</h2>
       ${a.lastFix ? `<p><strong>${esc(a.lastFix.issueKey)}</strong> · ${day(a.lastFix.occurredAt)} · ${esc(a.lastFix.resolverName)}</p>
       <p>${esc(a.lastFix.resolution)}</p>` : '<p>No prior fix on record.</p>'}
       ${a.fault ? `<p class="muted">Root cause: ${esc(a.fault.rootCause)}</p>` : ''}</div>
@@ -59,7 +59,7 @@ function panelHTML(a, seeded) {
 
 function dashboardHTML(d) {
   const s = d.summary;
-  return `<header class="strip"><div><h1>RepeatFault — Plant Memory</h1>
+  return `<header class="strip"><div><h1>Plant Memory — all machines</h1>
     <div class="muted">${esc(d.plant)} · Your plant already fixed this. RepeatFault remembers.</div></div></header>
   <section class="kpis">
     <div class="kpi"><span class="mono big">${money(s.totalCost)}</span><span>booked downtime cost</span></div>
@@ -68,7 +68,7 @@ function dashboardHTML(d) {
     <div class="kpi"><span class="mono big">${s.overdueCount}</span><span>overdue permanent fix</span></div>
   </section>
   <section class="card"><h2>Machines ranked by repeat-fault risk</h2>
-    <table><thead><tr><th>Machine</th><th>Health</th><th>Events</th><th>Booked cost</th><th>State</th></tr></thead>
+    <table><thead><tr><th>Machine</th><th>Health (0–100, lower = worse)</th><th>Events</th><th>Booked cost</th><th>State</th></tr></thead>
     <tbody>${s.machines.map(m => `<tr><td><strong>${esc(m.code)}</strong><br><span class="muted">${esc(m.name)}</span></td>
       <td><span class="health ${m.health < 40 ? 'red' : m.health < 65 ? 'amber' : 'green'}">${m.health}</span></td>
       <td>${m.events}</td><td class="mono">${money(m.ytdCost)}</td><td>${esc(m.state)}${m.openFault ? ` · ${esc(m.openFault)}` : ''}</td></tr>`).join('')}

@@ -153,3 +153,40 @@ test('plant summary flags addressed machine clean streak', () => {
   assert.equal(conv.state, 'Addressed · clean streak');
   assert.equal(s.openRecurrences, 1);
 });
+
+test('unrelated fault on known machine is not a relapse (same-fault gate)', () => {
+  for (const t of ['operator display cracked', 'guard door light burnt out', 'ram lubrication alarm', 'repaint floor markings']) {
+    const cur = { id: 'x-' + t, issueKey: 'X-1', summary: 'PRESS-03 ' + t, description: t, resolution: '',
+      componentId: 'PRESS-03', assetType: 'press', failureMode: '', labels: ['machine-PRESS-03'],
+      occurredAt: new Date(NOW).toISOString(), downtimeMinutes: 0, status: 'open' };
+    const r = analyze(cur, corpus, NOW);
+    assert.equal(r.relapse, false, t);
+    assert.equal(r.priors.length, 0, t);
+    assert.match(r.verdict, /share the machine but not the symptom/, t);
+  }
+});
+
+test('RM-871 occurrence wording: repeat series, not first occurrence', () => {
+  const r = analyze(corpus.events.find(e => e.issueKey === 'RM-871'), corpus, NOW);
+  assert.equal(r.occurrence, 3);
+  assert.equal(r.relapse, false);
+  assert.match(r.verdict, /Occurrence 3/);
+  assert.match(r.verdict, /not collapsing yet/);
+  assert.doesNotMatch(r.verdict, /first occurrence/);
+});
+
+test('CONV-07 query occurrence and verdict agree', () => {
+  const q = { id: 'query-CONV-07', issueKey: 'QUERY', summary: 'CONV-07 fault query', description: '',
+    resolution: '', componentId: 'CONV-07', assetType: 'conveyor', failureMode: 'F-207', labels: [],
+    occurredAt: new Date(NOW).toISOString(), downtimeMinutes: 0, status: 'open' };
+  const r = analyze(q, corpus, NOW);
+  assert.equal(r.occurrence, 4);
+  assert.match(r.verdict, /Occurrence 4/);
+  assert.doesNotMatch(r.verdict, /first occurrence/);
+});
+
+test('deferral clock projects hold-time collapse', () => {
+  const r = analyze(live, corpus, NOW);
+  assert.equal(r.deferral.nextIntervalDays, 6.7);
+  assert.match(r.verdict, /next recurrence lands in ~7 days/);
+});

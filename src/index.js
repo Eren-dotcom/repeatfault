@@ -185,7 +185,7 @@ export async function getMachineMemory(payload) {
   const r = await machineAnalysis(payload?.machineCode);
   if (r.error) return r;
   const a = r.analysis;
-  return { machine: r.machine, verdict: a.verdict, occurrence: a.occurrence, holdDays: a.holdDays,
+  return { machine: r.machine, verdict: a.verdict, occurrence: a.occurrence, holdDays: a.holdDays, deferral: a.deferral,
     repeatCostUsd: a.repeatCost, history: a.priors.map(p => cite(p.event)),
     overdue: a.overdue, experts: a.experts.map(e => ({ name: e.name, score: e.score, departed: e.departed, evidence: e.events })) };
 }
@@ -194,7 +194,7 @@ export async function getFaultPattern(payload) {
   if (r.error) return r;
   const a = r.analysis;
   return { machine: r.machine.code, fault: a.fault, relapse: a.relapse, repeatScore: a.repeatScore,
-    holdDays: a.holdDays, collapsing: a.collapsing, verdict: a.verdict,
+    holdDays: a.holdDays, collapsing: a.collapsing, deferral: a.deferral, verdict: a.verdict,
     lastFix: a.lastFix ? cite(a.lastFix) : null, checks: a.checks, runbook: a.runbook,
     similar: a.similar.map(s => ({ ...cite(s.event), score: +s.match.scoreDisplay.toFixed(2), band: s.match.band,
       sharedTerms: s.match.evidence.sharedTerms.map(t => t.term) })),

@@ -5,27 +5,29 @@
 //     wording variation, including hard negatives (same machine, different
 //     fault; shared vocabulary, different machine).
 // Reported at the MEDIUM band (0.52, used for relapse priors) and the HIGH
-// band (0.70). Same-machine/different-fault pairs score in between: the
-// component+asset structure contributes 0.50 before text, so MEDIUM-band
-// precision on hard negatives is the known weak point — published, not hidden.
-import { analyze } from '../src/engine.mjs';
+// band (0.70), through the product prior gate: band AND sameFault (failure
+// mode match or >=2 shared symptom words). Machine identity alone scores
+// 0.60, so the gate is what stops same-machine/different-fault false priors.
+// Circularity: the label (same machine + same mode) is partly an input, so
+// these are regression numbers, not field accuracy — see the ablation.
+import { buildIndex, similarity, sameFault } from '../src/engine.mjs';
 import { buildSeed } from '../src/seed.mjs';
 
 const NOW = Date.parse('2026-12-20T07:25:00Z');
-function evaluate(corpus, events) {
+function evaluate(corpus, events, strip = e => e) {
   const bands = { medium_0_52: 0.52, high_0_70: 0.70 };
+  const evs = events.map(strip);
+  const index = buildIndex(evs);
   const out = {};
   for (const [name, th] of Object.entries(bands)) {
     let tp=0, fp=0, fn=0, tn=0;
-    for (const cur of events) {
-      const r = analyze({...cur, id:'q-'+cur.id, occurredAt:new Date(NOW).toISOString()}, corpus, NOW);
-      const flagged = new Set(r.similar.filter(s=>s.match.scoreRaw>=th).map(s=>s.event.id));
-      for (const cand of events) {
-        if (cand.id===cur.id) continue;
-        const pos = cand.componentId===cur.componentId && cand.failureMode===cur.failureMode;
-        const pred = flagged.has(cand.id);
-        if (pos&&pred)tp++; else if(!pos&&pred)fp++; else if(pos&&!pred)fn++; else tn++;
-      }
+    for (const cur of evs) for (const cand of evs) {
+      if (cand.id===cur.id) continue;
+      const orig = events.find(e=>e.id===cur.id), origCand = events.find(e=>e.id===cand.id);
+      const pos = origCand.componentId===orig.componentId && origCand.failureMode===orig.failureMode;
+      // Product prior gate: score band AND same fault (mode match or >=2 shared symptom words).
+      const pred = similarity(cur, cand, index).scoreRaw>=th && sameFault(cur, cand);
+      if (pos&&pred)tp++; else if(!pos&&pred)fp++; else if(pos&&!pred)fn++; else tn++;
     }
     out[name] = { tp, fp, fn, tn,
       precision: +(tp/(tp+fp||1)).toFixed(3), recall: +(tp/(tp+fn||1)).toFixed(3) };
@@ -81,7 +83,14 @@ for (const f of FAMILIES) f.summaries.forEach((s,i)=>{
 });
 const extendedResult = evaluate({...seed, events}, events);
 
+// Ablation (circularity check): withhold failureMode + resolution, as a
+// brand-new ticket looks. Labels stay the originals.
+const strip = e => ({ ...e, failureMode: '', resolution: '' });
 console.log(JSON.stringify({
   seed_corpus: { events: seed.events.length, ...seedResult },
   extended_corpus: { events: events.length, families: FAMILIES.length, ...extendedResult },
+  ablation_no_failureMode_no_resolution: {
+    seed_corpus: evaluate(seed, seed.events, strip),
+    extended_corpus: evaluate({...seed, events}, events, strip),
+  },
 }, null, 2));
