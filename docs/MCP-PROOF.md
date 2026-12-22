@@ -18,9 +18,9 @@ Expanded trace entries showed the real inputs (e.g. `machineId: PRESS-03`,
 `faultCode: CLAMP_PRESSURE_LOSS`) and JSON outputs with the cited records.
 Evidence, real UI captures only:
 
-- Invocation trace: [`gallery/05-mcp-invocation-trace.png`](gallery/05-mcp-invocation-trace.png)
-- Rovo Studio Tools listing (all 3 RepeatFault tools): [`mcp-studio-tools.png`](mcp-studio-tools.png)
-- The cited answer itself: [`rovo-answer-2026-12-22.png`](rovo-answer-2026-12-22.png)
+- Invocation trace: [`gallery/05-mcp-invocation-trace.svg`](gallery/05-mcp-invocation-trace.svg)
+- Rovo Studio Tools listing (all 3 RepeatFault tools): [`mcp-studio-tools.svg`](mcp-studio-tools.svg)
+- The cited answer itself: [`rovo-answer-2026-12-22.svg`](rovo-answer-2026-12-22.svg)
 
 **Precise limit:** the trace is Atlassian UI (Debug response), not raw MCP
 JSON-RPC wire capture — we do not claim wire-protocol capture. It proves all
@@ -44,7 +44,7 @@ when to call each.
 
 Excerpt from the live answer on the Forge demo site
 (`one-atlas-x1d4g.atlassian.net`), screenshot:
-[`rovo-answer-2026-12-22.png`](rovo-answer-2026-12-22.png). The Debug
+[`rovo-answer-2026-12-22.svg`](rovo-answer-2026-12-22.svg). The Debug
 response trace for this same answer is the invocation evidence above.
 
 > **Q:** Why does PRESS-03 keep losing clamp pressure?
