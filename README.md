@@ -16,6 +16,18 @@ path.
 **Demo video (2:12):** https://youtu.be/JYwpajA2Ois
 **Devpost:** https://devpost.com/software/repeatfault
 
+## Proof ledger — what is proven, and what is not
+
+| Claim | Status | Evidence | Not proven |
+|---|---|---|---|
+| Machine Memory panel + Plant Memory dashboard work in Jira | Live-verified on a fresh site | Seed → PRESS-03 relapse verdict → Apply-last-fix checklist posted once (duplicate-guarded); real screenshots below | Behaviour on a real plant's messy, unlabelled tickets |
+| Fault Historian Rovo agent answers with citations | Live-verified, 2 Q&As on the Forge demo site | Cited relapse answer, screenshot below | Rovo needs a Standard+ site; on Free sites the panel + dashboard carry the full verdict |
+| MCP tools (`get-machine-memory`, `get-fault-pattern`, `find-expert`) | Manifest + Rovo Studio listing + local invocation proof | `rovo:mcp` in [manifest.yml](manifest.yml); tools enabled/listed in Rovo Studio; exact deployed handlers invoked locally with captured JSON in/out ([docs/MCP-PROOF.md](docs/MCP-PROOF.md)) | No captured in-Atlassian MCP invocation — we do not claim one |
+| Matcher quality | Synthetic corpora only | Seed precision/recall 1.00; extended 25-event corpus recall 1.00, HIGH-band precision 1.00, MEDIUM-band precision **0.61** on same-machine/different-fault hard negatives ([EVAL.md](EVAL.md)) | Field accuracy. The threshold fix for the MEDIUM-band leak is identified and queued, **not deployed** |
+| Impact ($46,800, 92%, 2.4× payback) | Modeled from the seeded plant, formulas shown | Arithmetic in the Impact section below; swap in your own downtime rate | No pilot plant, no measured savings. Field protocol: [FIELD-VALIDATION-KIT.md](FIELD-VALIDATION-KIT.md) |
+| History import | Demo-grade bridge, limits stated | JQL import of machine-labelled tickets (see "Import limits" below) | Arbitrary machine codes, per-ticket fault classification, resolution/downtime capture — queued, **not deployed** |
+| Demo video (2:12) | Edited, real captures | Real in-Jira captures + live frontend segment for Apply-last-fix | Not one continuous live recording |
+
 ![Machine Memory panel on the PRESS-03 breakdown ticket](docs/shots/machine-memory-panel.png)
 
 ## The demo story (seeded plant, formulas shown)
@@ -58,8 +70,10 @@ the UI next to the number it produced.
    (duplicate-guarded).
 5. Ask Fault Historian (Rovo, Standard+ sites): *"Why does PRESS-03 keep
    losing clamp pressure?"* — cited answer, relapse verdict first.
-6. Or import your own history: **Import plant history** reads real
-   machine-labelled tickets via JQL.
+6. Or import history: **Import plant history** reads tickets carrying
+   the five seeded `machine-<code>` labels via JQL (limits in
+   "Import limits" below — arbitrary machine codes are queued, not
+   deployed).
 
 ## Proof
 
@@ -73,10 +87,32 @@ the UI next to the number it produced.
 
 Honest limits: both eval corpora are synthetic — they prove the matcher
 separates planted patterns (and exactly where MEDIUM-band hard negatives
-leak), not field accuracy.
+leak), not field accuracy. The field procedure that would earn a real
+number — 12-month export, label schema, 30-day shadow mode, success
+criteria, false-positive cost tracking — is in
+[FIELD-VALIDATION-KIT.md](FIELD-VALIDATION-KIT.md); no pilot has run yet.
 Demo dollar figures are modeled from seeded data with formulas shown.
 Rovo requires a Standard+ Atlassian site; on Free sites the panel and
 dashboard still work fully.
+
+### Import limits (verified in `src/index.js`, stated plainly)
+
+`importHistory` is a demo-grade bridge, not plant onboarding:
+
+- The JQL is hardcoded to the five seeded machine labels
+  (`machine-PRESS-03`, `machine-CNC-01`, `machine-CONV-07`,
+  `machine-ROBOT-05`, `machine-OVEN-02`), optionally scoped to one
+  project key, capped at 100 tickets. Exact `machine-<code>` labels are
+  required; unlabelled tickets are skipped however obvious the machine.
+- Every imported ticket is assigned the **first fault mode registered
+  for its machine** — no per-ticket fault classification on import.
+- Imported tickets carry no resolution text and zero downtime minutes,
+  and the recorded resolver is the ticket assignee.
+
+Fault classification on import, arbitrary machine codes, and
+resolution/downtime capture are queued improvements, **not deployed**
+(no redeploy before the submission lock; the judge install link stays
+exactly as verified).
 
 ## Impact (modeled, formulas shown)
 
