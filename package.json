@@ -1,7 +1,7 @@
 {
   "name": "repeatfault",
   "version": "1.0.0",
-  "description": "",
+  "description": "Relapse detection for factory maintenance inside Jira. Forge app: Machine Memory, Plant Memory, Rovo agent + MCP tools.",
   "main": "index.js",
   "directories": {
     "test": "test"
@@ -12,7 +12,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "private": "true",
   "dependencies": {
     "@forge/api": "^8.6.1",
