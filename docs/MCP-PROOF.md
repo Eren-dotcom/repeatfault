@@ -1,5 +1,72 @@
 # MCP / action invocation proof
 
+## In-Atlassian capture — 2026-12-22
+
+On the Forge demo site (`one-atlas-x1d4g.atlassian.net`), Fault Historian was
+asked live: "Why does PRESS-03 keep losing clamp pressure?" Atlassian's own
+**Debug response** trace for that answer (Request ID
+`fded424b-6c2b-41a0-bce8-94bf90c0139d`, Agent: Fault Historian) lists under
+"Tools used — The tools used by the agent to provide its response":
+
+| Tool invoked live | Run time |
+|---|---|
+| Get machine memory | 2.25 seconds |
+| Get fault pattern | 2.34 seconds |
+| Find expert | 2.20 seconds |
+
+Expanded trace entries showed the real inputs (e.g. `machineId: PRESS-03`,
+`faultCode: CLAMP_PRESSURE_LOSS`) and JSON outputs with the cited records.
+Evidence, real UI captures only:
+
+- Invocation trace: [`gallery/05-mcp-invocation-trace.png`](gallery/05-mcp-invocation-trace.png)
+- Rovo Studio Tools listing (all 3 RepeatFault tools): [`mcp-studio-tools.png`](mcp-studio-tools.png)
+- The cited answer itself: [`rovo-answer-2026-12-22.png`](rovo-answer-2026-12-22.png)
+
+**Precise limit:** the trace is Atlassian UI (Debug response), not raw MCP
+JSON-RPC wire capture — we do not claim wire-protocol capture. It proves all
+three tools were actually invoked in Atlassian during a live answer; it does
+not show MCP `tools/list` / `tools/call` framing.
+
+## MCP contract — the three tools
+
+All three tools are read-only (`actionVerb: GET` in
+[`manifest.yml`](../manifest.yml)), take one required input, and share
+one error behavior. Distinct descriptions in the manifest tell a model
+when to call each.
+
+| Tool | Input | Returns | Citation guarantee | Error behavior |
+|---|---|---|---|---|
+| `get-machine-memory` | `machineCode` (string, required, e.g. `PRESS-03`) | Machine record, relapse verdict, occurrence count, hold-days, repeat cost (USD, modeled), cited fault history, overdue permanent fixes, expert ranking with departed flags | Every history entry carries its Jira issue key, date, summary and resolution; experts carry per-ticket evidence keys | Unknown machine → `{ error: "Unknown machine <code>. Known: …" }`, no invented memory |
+| `get-fault-pattern` | `machineCode` (string, required) | Fault record (code, root cause, interim/permanent fix), relapse + collapsing flags, repeat score, hold-days, last fix, cited runbook checks, similar tickets with match score/band/shared terms, plus an instruction to cite keys and never invent steps | Checks come only from the cited runbook section; similar tickets carry issue keys and the shared terms that matched | Same unknown-machine error; no pattern is reported as no pattern, never filled in |
+| `find-expert` | `machineCode` (string, required) | Experts ranked by cited repair evidence: name, score, recommended flag, departed/on-shift flags, evidence tickets | Every ranking is backed by the issue keys that person actually resolved | Same unknown-machine error; departed experts are flagged, never recommended |
+
+## Fault Historian transcript (live, 2026-12-22)
+
+Excerpt from the live answer on the Forge demo site
+(`one-atlas-x1d4g.atlassian.net`), screenshot:
+[`rovo-answer-2026-12-22.png`](rovo-answer-2026-12-22.png). The Debug
+response trace for this same answer is the invocation evidence above.
+
+> **Q:** Why does PRESS-03 keep losing clamp pressure?
+>
+> **Fault Historian (excerpt):** Root cause is varnish/sludge clogging
+> proportional valve PV-210 because offline filtration (PM-217) was
+> deferred. Cited history: RM-344 (June 2026), RM-612 (Sept 2026),
+> RM-871 (Nov 2026). Required checks per §4.2 Hydraulic Runbook include
+> oil temperature <55 °C at TT-12, ISO 4406 18/16/13 oil sample, PV-210
+> dither signal, replace FE-118 (stores crib B, bin 14), verify 180 bar
+> ±5 over 10 cycles. Expert: Priya Nair (handled RM-871); Dana Kovač
+> has departed.
+
+**Unknown-machine refusal (handler-level, not a live capture):** all
+three tools return `Unknown machine NOPE-99. Known: PRESS-03, …` for an
+unknown code — asserted in `test/actions.test.mjs` ("unknown machine is
+cited-or-silent on all three tools") and in `scripts/mcp-proof.mjs`.
+The agent prompt instructs Fault Historian to say so plainly rather
+than invent a machine.
+
+## Local handler invocation proof (reproducible)
+
 **Honest label:** local invocation of the exact action handlers deployed in
 [`src/index.js`](../src/index.js) — the same `getMachineMemory`,
 `getFaultPattern`, and `findExpert` functions [`manifest.yml`](../manifest.yml)
@@ -7,10 +74,9 @@ wires to the Fault Historian `rovo:agent` actions and the `rovo:mcp` tools —
 run against the seeded demo plant with `@forge/*` stubbed locally
 ([`scripts/forge-loader.mjs`](../scripts/forge-loader.mjs)).
 
-This is **not** a capture of an in-Atlassian MCP invocation. In Atlassian, the
-three tools are enabled/listed in Rovo Studio and the Fault Historian agent
-was live-verified answering with citations on the Forge demo site. This
-capture proves the handler code returns the cited answers below, reproducibly:
+This local run is not itself an in-Atlassian capture — that evidence is the
+2026-12-22 Debug response trace above. This capture proves the handler code
+returns the cited answers below, reproducibly:
 
 ```
 node scripts/mcp-proof.mjs
