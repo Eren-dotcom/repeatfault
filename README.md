@@ -13,7 +13,7 @@ path.
 
 > The app knew the fix failed before the machine did.
 
-**Demo video (2:12, live in Jira):** https://youtu.be/JYwpajA2Ois
+**Demo video (2:12):** https://youtu.be/JYwpajA2Ois
 **Devpost:** https://devpost.com/software/repeatfault
 
 ![Machine Memory panel on the PRESS-03 breakdown ticket](docs/shots/machine-memory-panel.png)
@@ -65,17 +65,45 @@ the UI next to the number it produced.
 
 | Claim | Evidence | Reproduce |
 |---|---|---|
-| Engine correct on seed arithmetic, relapse detection, red-herring rejection, explainability sums exactly to score | **9/9 unit tests pass** (fresh clone verified 2026-12-22) | `npm test` |
-| Matcher separates planted fault patterns with no false flags | Labelled-pair eval: **TP 18, FP 0, FN 0, TN 54 — precision 1.00, recall 1.00** on seed corpus | `node scripts/eval.mjs` ([EVAL.md](EVAL.md)) |
-| Live in Atlassian, not a mockup | Screenshots above are real captures from the deployed Forge app; demo video shows it running in Jira | https://youtu.be/JYwpajA2Ois |
+| Engine + deployed handlers correct: seed arithmetic, relapse detection, red-herring rejection, explainability sums exactly, Apply-last-fix duplicate guard, unknown-machine cited-or-silent | **27/27 tests pass** (engine + exact `src/index.js` action/resolver handlers with `@forge/*` stubbed locally) | `npm test` |
+| Matcher separates planted fault patterns; hard-negative limit measured, not hidden | Seed corpus precision/recall **1.00/1.00**; extended 25-event corpus recall **1.00**, HIGH-band precision **1.00**, MEDIUM-band precision 0.61 on same-machine/different-fault pairs | `node scripts/eval.mjs` ([EVAL.md](EVAL.md)) |
+| Live in Atlassian, not a mockup | Screenshots are real captures from the deployed Forge app; demo video combines real in-Jira captures with a live frontend segment (not one continuous recording) | https://youtu.be/JYwpajA2Ois |
 | Rovo agent answers with citations | Fault Historian live-verified on the Forge demo site (screenshot above) | Ask it about PRESS-03 |
-| MCP tools real | `rovo:mcp` module in [manifest.yml](manifest.yml), tools enabled/listed in Rovo Studio | [skill.md](skill.md) |
+| MCP tools real | `rovo:mcp` module in [manifest.yml](manifest.yml), tools enabled/listed in Rovo Studio, plus local invocation proof of the exact deployed handlers with captured JSON in/out — honestly labeled, not an in-Atlassian MCP capture | `node scripts/mcp-proof.mjs` ([docs/MCP-PROOF.md](docs/MCP-PROOF.md), [skill.md](skill.md)) |
 
-Honest limits: the eval corpus is small and synthetic — it proves the
-matcher separates planted patterns without false flags, not field accuracy.
+Honest limits: both eval corpora are synthetic — they prove the matcher
+separates planted patterns (and exactly where MEDIUM-band hard negatives
+leak), not field accuracy.
 Demo dollar figures are modeled from seeded data with formulas shown.
 Rovo requires a Standard+ Atlassian site; on Free sites the panel and
 dashboard still work fully.
+
+## Impact (modeled, formulas shown)
+
+PRESS-03 downtime rate is configured at $4,800/hr ($80/min). Prior failures:
+3.5h + 2h + 4.25h = 9.75h × $4,800 = **$46,800** repeat cost. Mean prior
+failure: 9.75h ÷ 3 = 3.25h ≈ **$15,600** (a mean of three, not a forecast).
+The $6,500 permanent fix (PM-217) pays back after $6,500 ÷ $4,800 ≈ **81
+minutes** of avoided downtime; preventing one mean recurrence returns
+**2.4×** its cost. Plant-wide, repeat fault modes are $55,350 of $60,425
+booked downtime cost (**92%**) in the seeded plant. No external industry
+statistics; a plant swaps in its own rate and the arithmetic is identical.
+
+Persona: the maintenance/reliability lead at a plant already running Jira,
+and the technician who opens the 6:40 AM breakdown ticket. Adoption:
+install → load demo plant (or import real machine-labelled history via JQL)
+→ memory appears on the ticket. No CMMS rip-out, no new system to feed:
+RepeatFault reads the history Jira already holds.
+
+## Why this is not the obvious build
+
+| | Jira search/JQL | Generic Rovo chat | CMMS | Recurrence counter | RepeatFault |
+|---|---|---|---|---|---|
+| Question answered | "Find old tickets" | "Summarize this" | "Schedule work" | "Happened before?" | **"Did the last fix work?"** |
+| Hold-time collapse 101→72→22 | manual | if prompted | no | no | **computed + flagged** |
+| Every claim cited | n/a | not guaranteed | partial | n/a | **cited-or-silent** |
+| Score audit | n/a | black box | n/a | count only | **contributions sum exactly** |
+| Adoption cost | none | none | rip-out + migration | plugin | **Forge install, reads existing Jira** |
 
 ## How it works
 
@@ -97,7 +125,9 @@ dashboard still work fully.
 
 ```
 npm install
-npm test        # engine + seed arithmetic (9 tests)
+npm test        # engine + deployed handlers (27 tests)
+node scripts/eval.mjs       # labelled-pair eval, both corpora/bands
+node scripts/mcp-proof.mjs  # invoke the 3 MCP/action handlers, captured JSON
 npm run build   # Custom UI bundle -> static/app/build
 forge login     # Atlassian email + API token
 forge register  # creates app id (or forge create) — paste id into manifest.yml
