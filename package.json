@@ -7,8 +7,10 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/engine.test.mjs",
-    "build": "node scripts/build-ui.mjs"
+    "test": "node --test test/engine.test.mjs test/actions.test.mjs",
+    "build": "node scripts/build-ui.mjs",
+    "eval": "node scripts/eval.mjs",
+    "mcp-proof": "node scripts/mcp-proof.mjs"
   },
   "keywords": [],
   "author": "",
